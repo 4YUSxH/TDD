@@ -58,6 +58,7 @@ describe("POST /api/auth/login", () => {
       const response = await request(app).post("/api/auth/login").send({
         email: user.email,
         password: user.password,
+        
       });
 
       expect(response.statusCode).toBe(200);
