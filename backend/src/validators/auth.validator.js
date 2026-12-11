@@ -25,7 +25,8 @@ export const registerValidator = [
     .normalizeEmail()
     .notEmpty()
     .withMessage("Email is required")
-    .isEmail().withMessage('Invalid email') 
+    .isEmail()
+    .withMessage("Invalid email")
     .withMessage("Please provide a valid email"),
 
   body("password")
@@ -45,7 +46,11 @@ export const loginValidator = [
     .isEmail()
     .withMessage("Please provide a valid email"),
 
-  body("password").notEmpty().withMessage("Password is required"),
+  body("password")
+    .isString()
+    .withMessage("Password must be a string")
+    .notEmpty()
+    .withMessage("Password is required"),
 
   validate,
 ];

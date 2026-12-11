@@ -1,21 +1,22 @@
 import request from "supertest";
 import app from "../../src/app.js";
 import userModel from "../../src/models/user.model.js";
-
-import mongoose from "mongoose";
-import config from "../../src/config/config.js";
+import {
+  connectTestDB,
+  clearTestDB,
+  disconnectTestDB,
+} from "../setup/testDatabase.js";
 
 beforeAll(async () => {
-  await mongoose.connect(config.mongo_uri);
+  await connectTestDB();
 });
 
 beforeEach(async () => {
-  await userModel.deleteMany({});
+  await clearTestDB();
 });
 
 afterAll(async () => {
-  await userModel.deleteMany({});
-  await mongoose.disconnect();
+  await disconnectTestDB();
 });
 
 describe("POST /api/auth/register", () => {

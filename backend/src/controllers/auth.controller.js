@@ -93,6 +93,7 @@ export const loginUser = async (req, res) => {
         name: user.name,
         email: user.email,
       },
+      token,
     });
   } catch (error) {
     res.status(500).json({
