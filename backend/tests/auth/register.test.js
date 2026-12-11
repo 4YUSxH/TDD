@@ -1,7 +1,18 @@
-
 import request from "supertest";
-import app from "../../app.js";
-import User from "../../models/User.js";
+import app from "../../src/app.js";
+import userModel from "../../src/models/user.model.js";
+
+import mongoose from "mongoose";
+import config from "../../src/config/config.js";
+
+beforeAll(async () => {
+  await mongoose.connect(config.mongo_uri);
+});
+
+afterAll(async () => {
+    await userModel.deleteMany({});
+  await mongoose.disconnect();
+});
 
 describe("POST /api/auth/register", () => {
 
@@ -20,7 +31,7 @@ describe("POST /api/auth/register", () => {
 
       expect(response.statusCode).toBe(201);
 
-      const user = await User.findOne({ email: userData.email });
+      const user = await userModel.findOne({ email: userData.email });
       expect(user).toBeTruthy();
     });
 
