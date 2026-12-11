@@ -26,15 +26,14 @@ export const registerUser = async (req, res) => {
     const token = jwt.sign(
       { id: user._id, email: user.email },
       config.jwtSecret,
-      { expiresIn: "1h" }
+      { expiresIn: "1h" },
     );
 
     res.cookie("token", token, {
       httpOnly: true,
-      sameSite: "strict", 
+      sameSite: "strict",
       maxAge: 3600000, // 1 hour
     });
-
 
     res.status(201).json({
       success: true,
@@ -49,6 +48,56 @@ export const registerUser = async (req, res) => {
     res.status(500).json({
       success: false,
       message: "Error registering user",
+      error: error.message,
+    });
+  }
+};
+
+export const loginUser = async (req, res) => {
+  try {
+    const { email, password } = req.body;
+
+    const user = await userModel.findOne({ email }).select("+password");
+    if (!user) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
+
+    const isPasswordValid = await user.comparePassword(password);
+    if (!isPasswordValid) {
+      return res.status(401).json({
+        success: false,
+        message: "Invalid email or password",
+      });
+    }
+
+    const token = jwt.sign(
+      { id: user._id, email: user.email },
+      config.jwtSecret,
+      { expiresIn: "1h" },
+    );
+
+    res.cookie("token", token, {
+      httpOnly: true,
+      sameSite: "strict",
+      maxAge: 3600000, // 1 hour
+    });
+
+    res.status(200).json({
+      success: true,
+      message: "User logged in successfully",
+      user: {
+        id: user._id,
+        name: user.name,
+        email: user.email,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Error logging in user",
       error: error.message,
     });
   }
