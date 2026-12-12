@@ -148,4 +148,214 @@ describe("Booking API", () => {
     });
   });
 
+  // Edge cases
+  describe("Booking edge cases", () => {
+    test("requires authentication to book tickets", async () => {
+      const event = await createEvent();
+
+      const response = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .send({ tickets: 1 });
+
+      expect(response.statusCode).toBe(401);
+    });
+
+    test("rejects zero, fractional, or string ticket counts", async () => {
+      const event = await createEvent();
+      const zeroResponse = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set("Cookie", user.cookie)
+        .send({ tickets: 0 });
+      const fractionalResponse = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set("Cookie", user.cookie)
+        .send({ tickets: 1.5 });
+      const stringResponse = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set("Cookie", user.cookie)
+        .send({ tickets: "2" });
+
+      expect(zeroResponse.statusCode).toBe(400);
+      expect(fractionalResponse.statusCode).toBe(400);
+      expect(stringResponse.statusCode).toBe(400);
+      await expect(bookingModel.countDocuments()).resolves.toBe(0);
+      await expect(
+        eventModel.findById(event.id).then((savedEvent) => savedEvent.seatsAvailable),
+      ).resolves.toBe(10);
+    });
+
+    test("does not oversell when requested tickets exceed available seats", async () => {
+      const event = await createEvent({ seatsAvailable: 2 });
+
+      const response = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set("Cookie", user.cookie)
+        .send({ tickets: 3 });
+
+      expect(response.statusCode).toBe(409);
+      await expect(bookingModel.countDocuments()).resolves.toBe(0);
+      await expect(
+        eventModel.findById(event.id).then((savedEvent) => savedEvent.seatsAvailable),
+      ).resolves.toBe(2);
+    });
+
+    test("does not book an event that has already started", async () => {
+      const event = await createEvent();
+      await eventModel.updateOne(
+        { _id: event.id },
+        { $set: { date: new Date(Date.now() - 60 * 1000) } },
+      );
+
+      const response = await request(app)
+        .post(`/api/events/${event.id}/book`)
+        .set("Cookie", user.cookie)
+        .send({ tickets: 1 });
+
+      expect(response.statusCode).toBe(409);
+      expect(response.body.message).toMatch(/event has already started/i);
+      await expect(bookingModel.countDocuments()).resolves.toBe(0);
+      await expect(
+        eventModel.findById(event.id).then((savedEvent) => savedEvent.seatsAvailable),
+      ).resolves.toBe(10);
+    });
+
+    test("concurrent bookings cannot oversell the remaining seats", async () => {
+      const event = await createEvent({ seatsAvailable: 5 });
+
+      const responses = await Promise.all([
+        request(app)
+          .post(`/api/events/${event.id}/book`)
+          .set("Cookie", user.cookie)
+          .send({ tickets: 4 }),
+        request(app)
+          .post(`/api/events/${event.id}/book`)
+          .set("Cookie", otherUser.cookie)
+          .send({ tickets: 4 }),
+      ]);
+
+      expect(responses.map((response) => response.statusCode).sort()).toEqual([
+        201, 409,
+      ]);
+      await expect(bookingModel.countDocuments()).resolves.toBe(1);
+      await expect(
+        eventModel.findById(event.id).then((savedEvent) => savedEvent.seatsAvailable),
+      ).resolves.toBe(1);
+    });
+
+    test("only admins can add seats", async () => {
+      const event = await createEvent();
+
+      const response = await request(app)
+        .post(`/api/events/${event.id}/add-seats`)
+        .set("Cookie", user.cookie)
+        .send({ seats: 5 });
+
+      expect(response.statusCode).toBe(403);
+      await expect(
+        eventModel.findById(event.id).then((savedEvent) => savedEvent.seatsAvailable),
+      ).resolves.toBe(10);
+    });
+
+    test("rejects zero, fractional, or string seat counts", async () => {
+      const event = await createEvent();
+      const zeroResponse = await request(app)
+        .post(`/api/events/${event.id}/add-seats`)
+        .set("Cookie", admin.cookie)
+        .send({ seats: 0 });
+      const fractionalResponse = await request(app)
+        .post(`/api/events/${event.id}/add-seats`)
+        .set("Cookie", admin.cookie)
+        .send({ seats: 1.5 });
+      const stringResponse = await request(app)
+        .post(`/api/events/${event.id}/add-seats`)
+        .set("Cookie", admin.cookie)
+        .send({ seats: "2" });
+
+      expect(zeroResponse.statusCode).toBe(400);
+      expect(fractionalResponse.statusCode).toBe(400);
+      expect(stringResponse.statusCode).toBe(400);
+      await expect(
+        eventModel.findById(event.id).then((savedEvent) => savedEvent.seatsAvailable),
+      ).resolves.toBe(10);
+    });
+
+    test("a different user cannot cancel someone else's booking", async () => {
+      const event = await createEvent({ seatsAvailable: 8 });
+      const booking = await bookingModel.create({
+        user: user.user.id,
+        event: event.id,
+        tickets: 2,
+        totalPrice: 90,
+      });
+      await eventModel.updateOne(
+        { _id: event.id },
+        { $inc: { seatsAvailable: -2 } },
+      );
+
+      const response = await request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set("Cookie", otherUser.cookie);
+
+      expect(response.statusCode).toBe(404);
+      await expect(bookingModel.findById(booking.id).then((saved) => saved.status))
+        .resolves.toBe("confirmed");
+      await expect(
+        eventModel.findById(event.id).then((savedEvent) => savedEvent.seatsAvailable),
+      ).resolves.toBe(6);
+    });
+
+    test("a booking cannot be cancelled more than once", async () => {
+      const event = await createEvent({ seatsAvailable: 8 });
+      const booking = await bookingModel.create({
+        user: user.user.id,
+        event: event.id,
+        tickets: 2,
+        totalPrice: 90,
+      });
+      await eventModel.updateOne(
+        { _id: event.id },
+        { $inc: { seatsAvailable: -2 } },
+      );
+
+      const firstResponse = await request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set("Cookie", user.cookie);
+      const secondResponse = await request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set("Cookie", user.cookie);
+
+      expect(firstResponse.statusCode).toBe(200);
+      expect(secondResponse.statusCode).toBe(409);
+      await expect(
+        eventModel.findById(event.id).then((savedEvent) => savedEvent.seatsAvailable),
+      ).resolves.toBe(8);
+    });
+
+    test("a booking cannot be cancelled after the event starts", async () => {
+      const event = await createEvent({ seatsAvailable: 8 });
+      const booking = await bookingModel.create({
+        user: user.user.id,
+        event: event.id,
+        tickets: 2,
+        totalPrice: 90,
+      });
+      await eventModel.updateOne(
+        { _id: event.id },
+        { $set: { date: new Date(Date.now() - 60 * 1000) }, $inc: { seatsAvailable: -2 } },
+      );
+
+      const response = await request(app)
+        .post(`/api/bookings/${booking.id}/cancel`)
+        .set("Cookie", user.cookie);
+
+      expect(response.statusCode).toBe(409);
+      expect(response.body.message).toMatch(/event has started/i);
+      await expect(bookingModel.findById(booking.id).then((saved) => saved.status))
+        .resolves.toBe("confirmed");
+      await expect(
+        eventModel.findById(event.id).then((savedEvent) => savedEvent.seatsAvailable),
+      ).resolves.toBe(6);
+    });
+
+  });
 });
