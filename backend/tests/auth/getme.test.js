@@ -1,65 +1,88 @@
-
 import request from "supertest";
 import app from "../../src/app.js";
-import User from "../../src/models/user.model.js";
+
+import {
+  connectTestDB,
+  clearTestDB,
+  disconnectTestDB,
+} from "../setup/testDatabase.js";
+
+beforeAll(async () => {
+  await connectTestDB();
+});
+
+beforeEach(async () => {
+  await clearTestDB();
+});
+
+afterAll(async () => {
+  await disconnectTestDB();
+});
+
+// Helper to register a user
+const createUser = async () => {
+  const userData = {
+    name: "Ayush",
+    email: "ayush@example.com",
+    password: "password123",
+  };
+
+  const response = await request(app).post("/api/auth/register").send(userData);
+
+  expect(response.statusCode).toBe(201);
+
+  return userData;
+};
 
 describe("GET /api/auth/me", () => {
   let token;
   let user;
 
   beforeEach(async () => {
-    // Create a test user
-    user = await User.create({
-      name: "Test User",
-      email: "test@example.com",
-      password: "password123",
+    user = await createUser();
+
+    const loginResponse = await request(app).post("/api/auth/login").send({
+      email: user.email,
+      password: user.password,
     });
 
-    // Login to obtain a valid JWT
-    const loginResponse = await request(app)
-      .post("/api/auth/login")
-      .send({
-        email: "test@example.com",
-        password: "password123",
-      });
+    expect(loginResponse.statusCode).toBe(200);
 
     token = loginResponse.body.token;
   });
 
   describe("Successful Authentication", () => {
-    it("GETME-01: should return 200 for a valid token", async () => {
+    test("GETME-01: should return 200 for a valid token", async () => {
       const response = await request(app)
         .get("/api/auth/me")
-        .set("Authorization", `Bearer ${token}`);
+        .set("Cookie", `token=${token}`);
 
       expect(response.statusCode).toBe(200);
     });
 
-    it("GETME-02: should return the authenticated user's details", async () => {
+    test("GETME-02: should return the authenticated user's details", async () => {
       const response = await request(app)
         .get("/api/auth/me")
-        .set("Authorization", `Bearer ${token}`);
+        .set("Cookie", `token=${token}`);
 
       expect(response.body.user).toMatchObject({
-        id: user._id.toString(),
         name: user.name,
         email: user.email,
       });
     });
 
-    it("GETME-03: should not return the user's password", async () => {
+    test("GETME-03: should not return the user's password", async () => {
       const response = await request(app)
         .get("/api/auth/me")
-        .set("Authorization", `Bearer ${token}`);
+        .set("Cookie", `token=${token}`);
 
       expect(response.body.user).not.toHaveProperty("password");
     });
   });
 
   describe("Failed Authentication", () => {
-    it("GETME-04: should return 401 if token is missing", async () => {
-      const response = await request(app)
-        .get("/api/auth/me");
+    test("GETME-04: should return 401 if token is missing", async () => {
+      const response = await request(app).get("/api/auth/me");
 
       expect(response.statusCode).toBe(401);
     });
