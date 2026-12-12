@@ -1,7 +1,7 @@
 
 import request from "supertest";
-import app from "../../app.js";
-import User from "../../models/user.model.js";
+import app from "../../src/app.js";
+import User from "../../src/models/user.model.js";
 
 describe("GET /api/auth/me", () => {
   let token;
