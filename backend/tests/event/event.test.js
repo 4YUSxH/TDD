@@ -218,4 +218,96 @@ describe("Event API", () => {
       await expect(eventModel.countDocuments()).resolves.toBe(0);
     });
   });
+
+  // Edge cases
+  describe("Edge cases", () => {
+    test("rejects event reads without authentication", async () => {
+      const response = await request(app).get("/api/events");
+
+      expect(response.statusCode).toBe(401);
+    });
+
+    test("prevents a regular user from creating an event", async () => {
+      const response = await request(app)
+        .post("/api/events")
+        .set("Cookie", userCookie)
+        .send(validEvent());
+
+      expect(response.statusCode).toBe(403);
+      await expect(eventModel.countDocuments()).resolves.toBe(0);
+    });
+
+    test("prevents a regular user from updating or deleting an event", async () => {
+      const event = await eventModel.create(validEvent());
+      const updateResponse = await request(app)
+        .put(`/api/events/${event.id}`)
+        .set("Cookie", userCookie)
+        .send({ name: "Unauthorized update" });
+      const deleteResponse = await request(app)
+        .delete(`/api/events/${event.id}`)
+        .set("Cookie", userCookie);
+
+      expect(updateResponse.statusCode).toBe(403);
+      expect(deleteResponse.statusCode).toBe(403);
+      await expect(
+        eventModel.findById(event.id).then((saved) => saved.name),
+      ).resolves.toBe("Live Music Night");
+    });
+
+    test("rejects a past event date and a negative ticket price", async () => {
+      const pastDateResponse = await request(app)
+        .post("/api/events")
+        .set("Cookie", adminCookie)
+        .send(validEvent({ date: "2020-01-01T00:00:00.000Z" }));
+      const negativePriceResponse = await request(app)
+        .post("/api/events")
+        .set("Cookie", adminCookie)
+        .send(validEvent({ price: -1 }));
+
+      expect(pastDateResponse.statusCode).toBe(400);
+      expect(negativePriceResponse.statusCode).toBe(400);
+      await expect(eventModel.countDocuments()).resolves.toBe(0);
+    });
+
+    test("requires an event time as well as a date", async () => {
+      const response = await request(app)
+        .post("/api/events")
+        .set("Cookie", adminCookie)
+        .send(validEvent({ date: "2027-01-01" }));
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    test("rejects reversed date and price search ranges", async () => {
+      const response = await request(app)
+        .get(
+          "/api/events/search?startDate=2027-01-02&endDate=2027-01-01&minPrice=50&maxPrice=10",
+        )
+        .set("Cookie", userCookie);
+
+      expect(response.statusCode).toBe(400);
+    });
+
+    test("rejects malformed event IDs and reports missing events", async () => {
+      const invalidIdResponse = await request(app)
+        .delete("/api/events/not-an-id")
+        .set("Cookie", adminCookie);
+      const missingEventResponse = await request(app)
+        .delete("/api/events/64b000000000000000000000")
+        .set("Cookie", adminCookie);
+
+      expect(invalidIdResponse.statusCode).toBe(400);
+      expect(missingEventResponse.statusCode).toBe(404);
+    });
+
+    test("rejects an empty update", async () => {
+      const event = await eventModel.create(validEvent());
+      const response = await request(app)
+        .put(`/api/events/${event.id}`)
+        .set("Cookie", adminCookie)
+        .send({});
+
+      expect(response.statusCode).toBe(400);
+    });
+  });
 });
