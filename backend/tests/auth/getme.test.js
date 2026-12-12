@@ -87,4 +87,26 @@ describe("GET /api/auth/me", () => {
       expect(response.statusCode).toBe(401);
     });
   });
+
+  describe("Invalid Authentication Token", () => {
+    test("GETME-05: should reject an invalid JWT token", async () => {});
+
+    test("GETME-06: should reject a malformed JWT token", async () => {});
+
+    test("GETME-07: should reject an expired JWT token", async () => {});
+
+    test("GETME-08: should reject an empty token cookie", async () => {});
+  });
+
+  describe("User Account Scenarios", () => {
+    test("GETME-09: should reject token belonging to a deleted user", async () => {});
+
+    test("GETME-10: should return the correct user when multiple users exist", async () => {});
+  });
+
+  describe("Request Handling", () => {
+    test("GETME-11: should reject an invalid cookie format", async () => {});
+
+    test("GETME-12: should reject Authorization header without cookie", async () => {});
+  });
 });
