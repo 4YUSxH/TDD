@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+@theme {
+  --font-serif: "Newsreader", Georgia, "Times New Roman", serif;
+  --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-paper: #F6F4EF;
+  --color-surface: #FFFFFF;
+  --color-subtle: #EFECE5;
+  --color-ink: #161614;
+  --color-ink-secondary: #5F5D57;
+  --color-ink-muted: #8C8980;
+  --color-hairline: #E2DFD7;
+  --color-accent: #A83825;
+  --color-pine: #235C44;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--color-paper);
+    color: var(--color-ink);
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}

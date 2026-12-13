@@ -155,7 +155,6 @@ export const searchEvents = async (req, res) => {
   try {
     const { name, venue, category, startDate, endDate, minPrice, maxPrice } =
       req.query;
-    console.log("Search query parameters:", req.query);
     const now = new Date();
     const dateFilter = { $gte: now };
 
