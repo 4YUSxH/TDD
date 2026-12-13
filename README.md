@@ -1,220 +1,193 @@
-# GATHER - Event Ticket Booking Platform
+# GATHER — Event Ticket Booking System
 
-GATHER is a full-stack event booking application for discovering events, booking tickets, managing bookings, and administering event inventory. The React frontend communicates with an Express and MongoDB backend through authenticated REST API endpoints.
+A full-stack Event Ticket Booking System built with a Test-Driven Development (TDD) workflow. Users can register, sign in, browse and search upcoming events, book tickets, and cancel confirmed bookings before an event starts. Administrators can create, update, and delete events and add ticket inventory.
 
-## Features
+---
 
-### User
-- Register and log in with a secure account
-- Browse upcoming events
-- Search and filter events
-- Book one or more tickets
-- View personal bookings
-- Cancel existing bookings
-- Receive clear session-expiration and API error feedback
+## Key Features
 
-### Administrator
-- View all events
-- Create new events
-- Update event details
-- Delete events
-- Add seats to an existing event
-- Perform actions only when signed in with an admin account
+- **Authentication & Role-Based Access**
+  - User registration (`POST /api/auth/register`) and login (`POST /api/auth/login`) backed by HTTP-only JWT cookies (`token`) and `bcryptjs` password hashing.
+  - Session restoration via `GET /api/auth/me` and protected UI routes (`user` and `admin` roles).
+- **Upcoming Events & Search**
+  - Displays upcoming events sorted soonest first (`GET /api/events`).
+  - Filter and search (`GET /api/events/search`) by event title, venue, category, date range (`startDate`, `endDate`), and price range (`minPrice`, `maxPrice`).
+- **Ticket Booking & Cancellation**
+  - Interactive booking modal with live total calculation and seat availability validation (`POST /api/events/:id/book`).
+  - Atomic seat reservation in MongoDB to prevent overselling; the **Book** button is automatically disabled for sold-out or already-started events.
+  - **My Bookings** view (`GET /api/bookings/me`) with status filtering (`All`, `Confirmed`, `Cancelled`) and inline-confirmed cancellation (`POST /api/bookings/:id/cancel`) that restores seats before an event begins.
+- **Admin Event & Inventory Management**
+  - Dedicated **Manage Events** view for `admin` accounts to create events (`POST /api/events`), update event details (`PUT /api/events/:id`), add seats (`POST /api/events/:id/add-seats`), and delete events (`DELETE /api/events/:id`).
 
-## Tech Stack
+---
 
-### Frontend
-- React 19
-- Vite 8
-- Tailwind CSS 4
-- Axios
-- Jest, React Testing Library, and Jest DOM
+## Screenshots
 
-### Backend
-- Node.js
-- Express 5
-- MongoDB and Mongoose
-- JSON Web Tokens
-- bcryptjs
-- cookie-parser
-- express-validator
-- Jest, Supertest, and mongodb-memory-server
+### Authentication (Sign In & Register)
+![Authentication Page](screenshots/auth_page.png)
 
-## Project Structure
+### Upcoming Events & Ticket Booking
+![Event Booking Modal](screenshots/user_event_book.png)
+
+### Search & Filtering
+![Event Search and Filter](screenshots/search.png)
+
+### Admin — Manage Events
+![Admin Events Dashboard](screenshots/admin_page.png)
+
+### Admin — Create Event Modal
+![Admin Create Event Modal](screenshots/new_event_add_admin_page.png)
+
+---
+
+## Tech Stack & Architecture
+
+### Backend (`backend/`)
+- **Runtime & Framework**: Node.js (ESM), Express 5
+- **Database**: MongoDB with Mongoose
+- **Auth & Validation**: `jsonwebtoken`, `bcryptjs`, `cookie-parser`, `express-validator`
+- **Testing**: Jest, Supertest, `mongodb-memory-server`
+
+### Frontend (`frontend/`)
+- **Framework & Styling**: React 19, Vite 8, Tailwind CSS v4
+- **HTTP & State**: Axios (`withCredentials: true` + centralized response error interceptor) and React Context
+- **Testing**: Jest (`jsdom`), React Testing Library, `@testing-library/user-event`, Babel
+- **4-Layer Feature-Based Architecture**:
 
 ```text
-TDD/
-├── backend/
-│   ├── src/
-│   │   ├── config/
-│   │   ├── controllers/
-│   │   ├── middleware/
-│   │   ├── models/
-│   │   ├── routes/
-│   │   └── validators/
-│   ├── tests/
-│   └── server.js
-├── frontend/
-│   ├── src/
-│   │   ├── app/
-│   │   ├── features/
-│   │   └── shared/
-│   └── vite.config.js
-└── screenshots/
+frontend/src/
+├── app/                         # Application shell, routes, providers, global styles
+│   ├── App.jsx
+│   ├── app.context.jsx
+│   ├── app.routes.jsx
+│   └── index.css
+├── features/                    # Domain features (pages, components, hooks, context, services)
+│   ├── admin/
+│   │   ├── components/          # AdminEventRow, EventFormModal, AddSeatsModal
+│   │   ├── hooks/               # useAdminEvents
+│   │   ├── pages/               # AdminPage (+ AdminPage.test.jsx)
+│   │   ├── services/            # admin.api.js (Axios)
+│   │   └── admin.context.jsx
+│   ├── auth/
+│   │   ├── components/          # Protected, AuthShell
+│   │   ├── hooks/               # useAuth
+│   │   ├── pages/               # Login, Register (+ AuthPages.test.jsx)
+│   │   ├── services/            # auth.api.js (Axios)
+│   │   └── auth.context.jsx
+│   ├── bookings/
+│   │   ├── components/          # BookingCard
+│   │   ├── hooks/               # useBookings
+│   │   ├── pages/               # BookingsPage (+ BookingsPage.test.jsx)
+│   │   ├── services/            # bookings.api.js (Axios)
+│   │   └── bookings.context.jsx
+│   └── events/
+│       ├── components/          # EventCard, EventFilters, BookTicketsModal
+│       ├── hooks/               # useEvents
+│       ├── pages/               # EventsPage (+ EventsPage.test.jsx)
+│       ├── services/            # events.api.js (Axios)
+│       ├── events.constants.js
+│       └── events.context.jsx
+└── shared/                      # Cross-feature utilities, Axios instance, shared UI
+    ├── components/              # Navbar
+    ├── services/                # http.js (+ http.test.js)
+    └── utils/                   # format.js (+ format.test.js)
 ```
+
+---
 
 ## Getting Started
 
 ### Prerequisites
-- Node.js and npm
-- MongoDB, either local or hosted
+- Node.js (v18+ recommended)
+- MongoDB instance (local or Atlas URI)
 
-### 1. Install the backend
+### 1. Backend Setup
 
-```bash
+```powershell
 cd backend
 npm install
 ```
 
-Create a `backend/.env` file:
+Create `backend/.env` with your MongoDB connection string and JWT secret:
 
 ```env
-MONGO_URI=mongodb://127.0.0.1:27017/gather
-JWT_SECRET=replace_with_a_long_random_secret
+MONGO_URI=mongodb://127.0.0.1:27017/event-booking
+JWT_SECRET=your_jwt_secret_here
 ```
 
-Start the API:
+Start the backend server (runs on `http://localhost:3000`):
 
-```bash
+```powershell
 npm run dev
 ```
 
-The backend runs at `http://localhost:3000`.
+### 2. Frontend Setup
 
-### 2. Install the frontend
-
-Open a second terminal:
-
-```bash
+```powershell
 cd frontend
 npm install
 npm run dev
 ```
 
-Vite normally serves the application at `http://localhost:5173`. During development, `/api` requests are proxied to `http://localhost:3000`.
+The Vite dev server starts on `http://localhost:5173` and proxies `/api/*` requests to `http://localhost:3000` so `httpOnly` `sameSite: "strict"` authentication cookies work seamlessly in development.
 
-For a separately hosted frontend or production deployment, set the frontend environment variable:
+---
 
-```env
-VITE_API_BASE_URL=http://localhost:3000
-```
+## API Reference
 
-## API Overview
+Full request/response examples and validation rules are documented in:
+- [docs/API_ENDPOINTS.md](docs/API_ENDPOINTS.md)
+- [docs/EVENT_TICKET_BOOKING_BUILD_FLOW.md](docs/EVENT_TICKET_BOOKING_BUILD_FLOW.md)
 
-### Health
-
-| Method | Endpoint | Description |
+| Area | Method & Path | Access |
 | --- | --- | --- |
-| GET | `/api/health` | Check that the API is running |
+| Health | `GET /api/health` | Public |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public |
+| Auth | `GET /api/auth/me` | Signed in |
+| Events | `GET /api/events`, `GET /api/events/search`, `POST /api/events/:id/book` | Signed in |
+| Events | `POST /api/events`, `PUT /api/events/:id`, `DELETE /api/events/:id`, `POST /api/events/:id/add-seats` | Admin |
+| Bookings | `GET /api/bookings/me`, `POST /api/bookings/:id/cancel` | Signed in / Owner |
 
-### Authentication
+---
 
-| Method | Endpoint | Authentication | Description |
-| --- | --- | --- | --- |
-| POST | `/api/auth/register` | None | Register a user |
-| POST | `/api/auth/login` | None | Log in and receive an authentication cookie |
-| GET | `/api/auth/me` | Required | Return the current user |
+## Testing & Verification
 
-### Events
+### Backend Tests (Jest + Supertest + MongoDB Memory Server)
 
-| Method | Endpoint | Authentication | Description |
-| --- | --- | --- | --- |
-| GET | `/api/events` | Required | List upcoming events |
-| GET | `/api/events/search` | Required | Search and filter events |
-| POST | `/api/events/:id/book` | Required | Book tickets for an event |
-| POST | `/api/events` | Admin | Create an event |
-| PUT | `/api/events/:id` | Admin | Update an event |
-| DELETE | `/api/events/:id` | Admin | Delete an event |
-| POST | `/api/events/:id/add-seats` | Admin | Add seats to an event |
-
-### Bookings
-
-| Method | Endpoint | Authentication | Description |
-| --- | --- | --- | --- |
-| GET | `/api/bookings/me` | Required | List the current user's bookings |
-| POST | `/api/bookings/:id/cancel` | Required | Cancel a booking |
-
-## Running Tests
-
-### Backend tests
-
-```bash
+```powershell
 cd backend
 npm test
 ```
 
-The backend test suite covers authentication, event operations, and booking operations using an in-memory MongoDB database.
+![Backend Test Results](screenshots/backend_tests.png)
 
-### Frontend tests
+### Frontend Tests, Lint & Build (Jest + React Testing Library + Vite)
 
-```bash
+```powershell
 cd frontend
 npm test
-```
-
-The frontend test suite uses Jest and React Testing Library to cover authentication, event browsing, booking, and admin workflows.
-
-### Production frontend build
-
-```bash
-cd frontend
+npm run lint
 npm run build
 ```
 
-## Screenshots
+![Frontend Test Results](screenshots/frontend_test.png)
 
-### Authentication
-
-![Authentication page](screenshots/auth_page.png)
-
-### Event Search
-
-![Event search page](screenshots/search.png)
-
-### User Ticket Booking
-
-![Booking tickets](screenshots/user_event_book.png)
-
-### Admin Page
-
-![Admin event management](screenshots/admin_page.png)
-
-### Add a New Event
-
-![Create event form](screenshots/new_event_add_admin_page.png)
-
-### Backend Test Results
-
-![Backend test results](screenshots/backend_tests.png)
-
-### Frontend Test Results
-
-![Frontend test results](screenshots/frontend_test.png)
+---
 
 ## My AI Usage
 
-### AI tools used
-- **GitHub Copilot** - used through VS Code and Copilot SDK for code exploration, implementation assistance, README documentation, debugging guidance, and test-oriented review.
+### AI Tools Used
+- **ChatGPT** — Used during early backend planning and Test-Driven Development (TDD) design (see saved prompt logs in `prompts/chatgpt/`).
+- **GitHub Copilot** — Used inside the IDE for inline code completion, Express/Jest boilerplate, and accelerating repetitive test assertions (`prompts/copilot/`).
+- **Gemini (Antigravity)** — Used for building the React + Tailwind CSS frontend, restructuring the codebase into a 4-layer feature-based architecture with Axios and React Context, diagnosing UI/validation bugs, and generating the Jest + React Testing Library test suite and documentation.
 
-No other external AI tool was used for this repository.
+### How I Used Them
+1. **TDD Workflow & Backend Edge Cases**: I used ChatGPT and GitHub Copilot to design registration, login, and `/me` test matrices first—separating basic happy-path cases from edge cases such as duplicate emails, invalid MongoDB IDs, concurrency/seat-inventory guards, and authorization boundaries (`prompts/chatgpt/01-registration-tdd.md`, `02-login-tdd.md`, `03-getme-tdd.md`).
+2. **API Contract Alignment**: I referenced `docs/API_ENDPOINTS.md` and backend validators with Gemini to ensure the frontend matched every backend constraint (for example, username rules, ISO 8601 future-date checks, partial `PUT` payloads excluding `seatsAvailable`, and `express-validator` error shapes).
+3. **Frontend Design & Restructuring**: I asked Gemini to build a minimal, uncluttered Tailwind UI (`GATHER`) and then refactor it into a clean 4-layer architecture (`pages`, `components`, `hooks`/`context`, `services`) using a shared Axios instance with response error normalization and React Context providers instead of heavier Redux boilerplate.
+4. **Debugging & Automated Frontend Testing**: When admins had trouble entering event dates due to a cramped `<input type="datetime-local">` field that stayed empty until all time segments were filled, AI-assisted inspection helped replace it with dedicated `Date` and `Time` inputs and `noValidate` inline error handling. I then used Gemini to write basic and edge-case Jest tests across shared utilities, Axios services, and all feature pages.
 
-### How I used AI
-- Used GitHub Copilot to analyze the existing backend routes, frontend providers, package scripts, and project structure before writing documentation.
-- Used it to identify setup requirements such as `MONGO_URI`, `JWT_SECRET`, and `VITE_API_BASE_URL`.
-- Used it to create a README that documents the actual application features, API endpoints, test commands, and screenshot assets rather than relying on assumptions.
-- Used Copilot for concise drafting and consistency checks, including Markdown structure and route descriptions.
-
-### Reflection on AI impact
-AI made the documentation process faster by quickly mapping the codebase and organizing repetitive setup and API information. It reduced the time spent searching individual files and helped keep descriptions consistent across the README.
-
-The AI output was treated as a draft and verified against the repository. Important details, such as port numbers, environment variables, authentication requirements, package scripts, and screenshot names, were confirmed from the source files before inclusion. This workflow made AI useful as a coding and documentation assistant while preserving responsibility for reviewing, correcting, and approving the final result.
+### Reflection on How AI Impacted My Workflow
+- **Faster Iteration & Cleaner Structure**: AI dramatically shortened the time spent on scaffolding—especially setting up Babel/Jest for Vite, writing comprehensive test cases, and reorganizing flat components into a consistent 4-layer feature architecture without losing functionality.
+- **Better Edge-Case Coverage**: Prompting explicitly for separate basic and edge test cases surfaced subtle scenarios early (such as deleted events in `My Bookings`, boundary timestamps for started events, and avoiding empty `PUT` payloads when no admin fields were edited).
+- **Human Verification Still Essential**: AI suggestions were most effective when verified against actual tool output and runtime behavior. For instance, strict ESLint React hooks rules (`react-refresh/only-export-components`, `set-state-in-effect`), Vite proxy requirements for `sameSite: "strict"` cookies, and browser date-input quirks all required reviewing actual test/lint output and refining the implementation.
